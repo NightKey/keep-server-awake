@@ -1,6 +1,6 @@
 try:
     from typing import List
-    from wakeonlan import wake
+    from wakeonlan import send_magic_packet
     from signal import signal, SIGINT, SIGTERM, Signals
     import subprocess
     import json
@@ -19,7 +19,7 @@ class ConfigException(Exception):
     pass
 
 
-class DifferentLenghtException(Exception):
+class DifferentLengthException(Exception):
     def __init__(self) -> None:
         super().__init__("The computer IPs and MACs should have the same length!")
 
@@ -78,7 +78,7 @@ def ping(ip_address: str) -> bool:
 
 def send_wol(mac_address: str, local_broadcast_address: str) -> None:
     logger.info(f"Waking {mac_address}")
-    wake(mac_address, host=local_broadcast_address)
+    send_magic_packet(mac_address, ip_address=local_broadcast_address)
 
 
 def signal_handler(signal: int, _):
@@ -116,7 +116,7 @@ def main():
     config: Config = Config.load(config_path)
     if len(config.ips) != len(config.macs):
         logger.error("The computer IPs and MACs should have the same length!")
-        raise DifferentLenghtException
+        raise DifferentLengthException
     logger.info(f"Started with {len(config.ips)} server(s) set.")
     try:
         logger.set_level(config.log_level)
