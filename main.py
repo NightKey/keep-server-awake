@@ -1,6 +1,6 @@
 try:
     from typing import List
-    from wakeonlan import send_magic_packet
+    from wakeonlan import wake
     from signal import signal, SIGINT, SIGTERM, Signals
     import subprocess
     import json
@@ -27,10 +27,11 @@ class DifferentLenghtException(Exception):
 logger = Logger("keep-server-awake.log", ".", level="DEBUG",
                 log_to_console=True, storage_life_extender_mode=True, max_logfile_size=500)
 stop_event = Event()
-pihole_update_delay = 0
+system_update_delay = 0
+has_pihole = False
 
 class Config:
-    def __init__(self, ips: List[str], macs: List[str], local_broadcast_address: str, wait_between_ping: int, log_folder: str, log_level: str, do_ensurance: bool = False):
+    def __init__(self, ips: List[str], macs: List[str], local_broadcast_address: str, wait_between_ping: int, log_folder: str, log_level: str, do_ensurance: bool = False, has_pihole: bool = False) -> None:
         self.ips = ips
         self.macs = macs
         self.local_broadcast_address = local_broadcast_address
@@ -38,19 +39,36 @@ class Config:
         self.log_folder = log_folder
         self.log_level = log_level
         self.do_ensurance = do_ensurance
+        self.has_pihole = has_pihole
 
+    @staticmethod
     def load(file_path: str) -> 'Config':
         try:
             with open(file_path, "r") as f:
                 config = json.load(f)
-            return Config(config['computers']["ips"], config['computers']["macs"], config["local broadcast address"], int(config["wait between pings in seconds"]), config["log folder"], config["log level"], config["do ensurance"])
+            return Config(
+                config['computers']["ips"],
+                config['computers']["macs"],
+                config["local broadcast address"],
+                int(config["wait between pings in seconds"]),
+                config["log folder"],
+                config["log level"],
+                config["do ensurance"],
+                config.get("has pihole", False)
+            )
         except Exception as ex:
             raise ConfigException(ex.args)
 
-def update_pihole() -> None:
-    logger.debug("Updating pihole")
-    subprocess.call(["sudo", "pihole", "-up"])
-    subprocess.call(["sudo", "pihole", "-g"])
+def update_system() -> None:
+    logger.debug("Updating system")
+    if subprocess.call(["sudo", "apt", "update"]) == 0:
+        subprocess.call(["sudo", "apt", "upgrade"])
+    else:
+        logger.warning("Update failed")
+    if has_pihole:
+        logger.debug("Updating pihole")
+        subprocess.call(["sudo", "pihole", "-up"])
+        subprocess.call(["sudo", "pihole", "-g"])
 
 def ping(ip_address: str) -> bool:
     logger.debug(f"Pinging the following IP: {ip_address}")
@@ -60,7 +78,7 @@ def ping(ip_address: str) -> bool:
 
 def send_wol(mac_address: str, local_broadcast_address: str) -> None:
     logger.info(f"Waking {mac_address}")
-    send_magic_packet(mac_address, ip_address=local_broadcast_address)
+    wake(mac_address, host=local_broadcast_address)
 
 
 def signal_handler(signal: int, _):
@@ -72,7 +90,8 @@ def signal_handler(signal: int, _):
 
 
 def main():
-    global pihole_update_delay
+    global system_update_delay
+    global has_pihole
     config_path = "config.conf"
     if not exists(config_path):
         logger.debug(f"Path: {config_path}")
@@ -87,7 +106,8 @@ def main():
     "wait between pings in seconds": "180",
     "log folder":"/var/log",
     "log level":"INFO",
-    "do ensurance": "false"
+    "do ensurance": "false",
+    "has pihole": "false"
 }""")
         logger.info(
             f'Config file created.\nPlease fill in the config.conf file in "{realpath(curdir)}" with the relevant info.')
@@ -103,22 +123,23 @@ def main():
         logger.set_folder(config.log_folder)
     except Exception as ex:
         raise ConfigException(ex.args)
-    if (config.do_ensurance):
+    if config.do_ensurance:
         try:
             from threading import Thread
             ensurance_thread = Thread(target=ensurance, name="Ensurance")
             ensurance_thread.start()
         except:
             logger.error("Ensurance was enabled, but could not start!")
+    has_pihole = config.has_pihole
     while not stop_event.is_set():
         try:
             for ip, mac in zip(config.ips, config.macs):
                 if not ping(ip):
                     send_wol(mac, config.local_broadcast_address)
-                pihole_update_delay += 1
-                if pihole_update_delay == 50:
-                    pihole_update_delay = 0
-                    update_pihole()
+                system_update_delay += 1
+                if system_update_delay == 50:
+                    system_update_delay = 0
+                    update_system()
             sleep(config.wait_between_ping)
         except KeyboardInterrupt:
             logger.info("Interrupted by user!")

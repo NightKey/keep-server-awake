@@ -1,11 +1,9 @@
 from time import sleep
-import requests
-from typing import Union
 from subprocess import call, DEVNULL
 from sys import argv
 
 
-target_ip: Union[str, None] = None
+target_ip: str
 
 def check():
     fail_count = 0
@@ -15,7 +13,7 @@ def check():
             fail_count += 1
             print(f"Check failed {fail_count} times.")
         else:
-            if (fail_count != 0): print(f"Check succeeded after {fail_count} failiure.")
+            if fail_count != 0: print(f"Check succeeded after {fail_count} failure.")
             fail_count = 0
 
         if fail_count == 5:
