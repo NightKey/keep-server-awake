@@ -41,6 +41,9 @@ class Config:
         self.do_ensurance = do_ensurance
         self.has_pihole = has_pihole
 
+    def __str__(self) -> str:
+        return f"Config[IP count: {len(self.ips)}, MAC count: {len(self.macs)}, do ensurance: {self.do_ensurance}, has pihole: {self.has_pihole}, ping delay: {self.wait_between_ping}]"
+
     @staticmethod
     def load(file_path: str) -> 'Config':
         try:
@@ -117,7 +120,7 @@ def main():
     if len(config.ips) != len(config.macs):
         logger.error("The computer IPs and MACs should have the same length!")
         raise DifferentLengthException
-    logger.info(f"Started with {len(config.ips)} server(s) set.")
+    logger.info(f"Started with configuration: {config}")
     try:
         logger.set_level(config.log_level)
         logger.set_folder(config.log_folder)
