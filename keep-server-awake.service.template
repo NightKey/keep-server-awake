@@ -7,7 +7,7 @@ Type=simple
 Restart=always
 
 WorkingDirectory=<folder_path>
-ExecStart=/usr/bin/python3 <file_name>
+ExecStart=<file_name>
 
 [Install]
 WantedBy=multi-user.target
