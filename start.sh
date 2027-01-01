@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-cd "$(dirname "$0")"
+cd "$(dirname "$0")" || exit
 
 #If venv doesn't exist, create venv and install dependencies.
 if ! [ -d venv ]
@@ -23,7 +23,7 @@ then
 fi
 
 python -m ensurepip --upgrade
-pip install -r dependencies.txt --upgrade
+pip install -r requirements.txt --upgrade
 echo "Starting main"
 python main.py
 deactivate
